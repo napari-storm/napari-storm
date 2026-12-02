@@ -9,6 +9,9 @@ in the [git log](https://github.com/napari-storm/napari-storm/commits/main).
   requires the version of its drawing core, smlm-view3d, that it was tested
   with, so `pip install -U napari-storm` no longer keeps an older
   smlm-view3d that is already installed.
+* **`napari-storm FILE` opens the file.** Localization files named after the
+  `napari-storm` command are opened once the viewer is up, as **Open** would
+  open them; the second and later are merged into the first.
 
 ## 3.3.0 -- 2026-11-19
 
