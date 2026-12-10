@@ -6,11 +6,12 @@
 No Qt binding is installed. Install one with the package:
 `pip install "napari-storm[pyqt6]"` (or `[pyside6]`).
 
-**"Instanced rendering is unavailable … Continuing with the slower billboard
-renderer."**
-napari-storm draws fastest through VisPy's `gl+` backend, which needs
-PyOpenGL. Without it everything still works, with about eleven times the
-memory per localization. `pip install PyOpenGL` usually fixes it. See
+**"Instanced rendering is unavailable … billboard renderer."**
+napari-storm draws fastest through VisPy's `gl+` backend, which it selects
+itself when the dock opens. That fails only when PyOpenGL is missing or
+broken, and the message quotes VisPy's reason. Without `gl+` everything
+still works, with about eleven times the memory per localization.
+`pip install PyOpenGL` usually fixes it. See
 [How it works](how-it-works.md#two-backends-one-contract).
 
 ## Opening files
