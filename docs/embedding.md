@@ -78,8 +78,10 @@ display.
 `select_renderer(viewer)` returns the instanced backend — 28 bytes per
 localization, 0.16 s to update 5 million — when the GL session can instance,
 and falls back to the original billboard renderer with a napari warning when it
-cannot. Instancing needs VisPy's `gl+`, which napari itself selects for its own
-Points layer, so in practice the fast path is the one you get.
+cannot. Instancing needs VisPy's `gl+`: napari 0.7 and later select it for
+their own Points layer, and `select_renderer` selects it itself on older
+napari, so in practice the fast path is the one you get. Only a missing
+PyOpenGL leaves the fallback.
 
 To pin a backend, construct it directly:
 

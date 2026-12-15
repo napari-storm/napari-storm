@@ -19,8 +19,9 @@ Two things make that work rather than merely compile:
 * `_extent_data` is overridden. napari would otherwise frame the camera on a
   four-vertex quad at the origin instead of on the data.
 
-**Requires VisPy's `gl+` backend**, selected process-wide before any GL context
-exists. See `enable_instanced_backend()` in `_napari_compat`.
+**Requires VisPy's `gl+` backend**, selected process-wide before the layer
+draws: napari 0.7 and later select it at import, and `selection.select_renderer`
+does on older napari. See `enable_instanced_backend()` in `_napari_compat`.
 
 The billboard filter and its quad (`InstancedBillboardsFilter`, `QUAD_XY`,
 `QUAD_FACES`) live in `billboard_filter`, which needs no napari.  They are

@@ -205,13 +205,14 @@ def test_instancing_needs_the_gl_plus_backend():
     """Recorded because it constrains the decision, not because it is desired.
 
     VisPy's default ``gl2`` backend has no ``glDrawElementsInstanced``. The
-    backend is selected process-wide, before any GL context exists, and
-    switching it puts every napari layer through PyOpenGL, not only ours.
+    backend is selected process-wide, and switching it puts every napari layer
+    through PyOpenGL, not only ours.
 
-    But the switch is one napari already makes for itself: its own Points layer
-    renders instanced, and ``napari/_vispy/visuals/markers.py`` calls
-    ``use(gl='gl+')`` at import. So requiring it costs us nothing that a napari
-    session is not already paying.
+    But from napari 0.7 on the switch is one napari makes for itself: its own
+    Points layer renders instanced, and ``napari/_vispy/visuals/markers.py``
+    calls ``use(gl='gl+')`` at import. So requiring it costs us nothing that a
+    napari session is not already paying. napari 0.4 to 0.6 never select it,
+    and there `selection.select_renderer` does.
 
     Checked in a clean subprocess, because by the time any other test here has
     built a viewer the process is already on ``gl+`` and the check would prove
@@ -249,10 +250,9 @@ def test_instancing_needs_the_gl_plus_backend():
 def _run_backend(body):
     """Drive the real plugin with the instanced backend, in a subprocess.
 
-    A subprocess because VisPy's GL backend is process-global and chosen before
-    any context exists: by the time pytest has built a napari viewer for another
-    test, it is too late to switch, and the instanced renderer refuses to
-    construct rather than draw nothing.
+    A subprocess because VisPy's GL backend is process-global: whatever backend
+    an earlier test left selected would decide what this one checks, and the
+    instanced renderer refuses to construct rather than draw nothing.
     """
     script = (
         textwrap.dedent("""
@@ -354,6 +354,65 @@ def test_appearance_and_unloading_work_on_the_instanced_backend():
         widget.unload_dataset(0)
         assert not renderer.is_open(first.dataset_id)
         assert renderer.is_open(second.dataset_id)
+        """)
+    assert result.returncode == 0, result.stderr[-3000:]
+    assert "OK" in result.stdout
+
+
+@pytest.mark.slow
+def test_the_dock_instances_where_napari_left_vispy_on_gl2():
+    """napari 0.4 to 0.6: the dock opened from the menu, after the viewer drew.
+
+    Those napari releases never select ``gl+``, so the dock meets a session on
+    ``gl2`` whose canvas has already drawn, and must switch it itself rather
+    than fall back. Reproduced on any napari by putting VisPy back on ``gl2``
+    after napari's own import-time choice.
+    """
+    result = _run_subprocess("""
+        import warnings
+        warnings.simplefilter("ignore", FutureWarning)
+        import numpy as np
+        import napari
+        import vispy
+        # napari 0.7+ selects gl+ when this module is imported; older napari
+        # never does.  Undo it, so every napari starts where 0.6 did.
+        from napari._vispy.visuals import markers  # noqa: F401
+        vispy.use(gl="gl2")
+
+        import napari.utils.notifications as notifications
+        from napari_storm._dock_widget import napari_storm
+        from napari_storm.localization_dataset_types import (
+            LocalizationDataBaseClass)
+        from napari_storm.napari_particles._napari_compat import (
+            instancing_available)
+        from napari_storm.napari_particles.instanced_renderer import (
+            InstancedRenderer)
+
+        assert not instancing_available()
+        viewer = napari.Viewer(show=False)
+        canvas = viewer.window._qt_viewer.canvas._scene_canvas
+        image = viewer.add_image(np.ones((8, 8), dtype="f4"))
+        canvas.render()  # a GL context exists, and has drawn through gl2
+
+        warned = []
+        notifications.show_warning = warned.append
+        widget = napari_storm(napari_viewer=viewer)
+        assert isinstance(widget.data_to_layer_itf.renderer, InstancedRenderer)
+        assert not warned, warned
+
+        viewer.layers.remove(image)
+        locs = np.zeros(2, dtype=[("x_pos_nm", "f4"), ("y_pos_nm", "f4")])
+        locs["x_pos_nm"] = [-3000.0, 3000.0]
+        widget.get_dataset_from_test_mode([LocalizationDataBaseClass(
+            np.rec.array(locs), name="spots", zdim_present=False)])
+        widget.Esigma_xy.setText("600")
+        widget.update_sigma()
+        viewer.reset_view()
+        viewer.camera.zoom *= 0.5
+        lit = (np.asarray(canvas.render())[..., 0] > 10).sum()
+        assert lit > 1000, f"the instanced splats drew {lit} lit pixels"
+        viewer.close()
+        print("OK")
         """)
     assert result.returncode == 0, result.stderr[-3000:]
     assert "OK" in result.stdout

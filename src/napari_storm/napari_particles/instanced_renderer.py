@@ -3,10 +3,11 @@
 Same contract as the other two, so it can be injected in their place and driven
 by the same planner, the same controls and the same benchmark harness.
 
-Requires VisPy's ``gl+`` GL backend. Call
+Requires VisPy's ``gl+`` GL backend. napari 0.7 and later select it
+themselves, and `selection.select_renderer` does on older napari; to construct
+this renderer directly there, call
 `napari_storm.napari_particles._napari_compat.enable_instanced_backend()`
-*before* napari builds a canvas, or construction fails with an explanation
-rather than a blank viewer.
+first, or construction fails with an explanation rather than a blank viewer.
 """
 
 from __future__ import annotations
@@ -25,11 +26,11 @@ class InstancedRenderer(TracesMixin, LocalizationRenderer):
     def __init__(self, viewer):
         if not instancing_available():
             raise RuntimeError(
-                "instanced rendering needs VisPy's 'gl+' backend, which must be "
-                "selected before any GL context exists. Call "
-                "napari_storm.napari_particles._napari_compat."
-                "enable_instanced_backend() before creating the viewer, or set "
-                "NAPARI_STORM_RENDERER=instanced before importing napari."
+                "instanced rendering needs VisPy's 'gl+' backend, which is not "
+                "selected. napari 0.7 and later select it themselves; on older "
+                "napari, call napari_storm.napari_particles._napari_compat."
+                "enable_instanced_backend() before constructing this renderer. "
+                "gl+ needs PyOpenGL."
             )
         self.viewer = viewer
         self._layers = {}

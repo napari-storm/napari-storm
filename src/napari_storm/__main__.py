@@ -28,21 +28,20 @@ def launch(paths=()):
     # FutureWarnings being silenced.
     warnings.simplefilter(action="ignore", category=FutureWarning)
 
-    from napari_storm.napari_particles._napari_compat import (
-        enable_instanced_backend,
-        get_qt_viewer,
-    )
+    from napari_storm.napari_particles._napari_compat import get_qt_viewer
+    from napari_storm.napari_particles.selection import instanced_backend_problem
 
-    # Before any GL context exists, which means before the viewer.  Without
-    # instancing the dock falls back to the billboard renderer and says so;
-    # a command a user types should start either way.
-    if enable_instanced_backend():
+    # Before the viewer, so its canvas starts on gl+ (the dock would select it
+    # anyway).  Without instancing the dock falls back to the billboard
+    # renderer and says so; a command a user types should start either way.
+    problem = instanced_backend_problem()
+    if problem is None:
+        # installer/build.py looks for this exact line.
         print("GL backend: gl+ (instancing available)")
     else:
         print(
-            "Instanced rendering is unavailable: VisPy's 'gl+' backend could "
-            "not be selected. Is PyOpenGL installed? Continuing with the "
-            "slower billboard renderer."
+            f"Instanced rendering is unavailable: {problem} Continuing with "
+            "the slower billboard renderer."
         )
 
     import napari

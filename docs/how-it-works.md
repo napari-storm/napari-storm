@@ -59,8 +59,9 @@ the difference is roughly 11× in memory.
 | Billboard (fallback) | 304 | 2.47 s |
 
 `select_renderer(viewer)` makes the choice; in practice the fast path is the one
-you get, because instancing needs VisPy's `gl+`, which napari already selects
-for its own Points layer.
+you get. Instancing needs VisPy's `gl+`, which napari 0.7 and later select for
+their own Points layer, and which `select_renderer` selects itself on older
+napari. Only a missing PyOpenGL leaves the fallback.
 
 ---
 

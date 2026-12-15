@@ -219,19 +219,57 @@ def test_the_widget_uses_the_instanced_backend_by_default(make_napari_viewer):
     assert isinstance(widget.data_to_layer_itf.renderer, InstancedRenderer)
 
 
+#: What `vispy.use(gl="gl+")` raises, flattened, when PyOpenGL is not installed.
+NO_PYOPENGL = """Could not import gl target "glplus": No module named 'OpenGL'"""
+
+
+def _without_pyopengl(monkeypatch):
+    """Model a session that is not on `gl+` and cannot get there."""
+    from napari_storm.napari_particles import selection
+
+    monkeypatch.setattr(selection, "instancing_available", lambda: False)
+    monkeypatch.setattr(selection, "_use_gl_plus", lambda: NO_PYOPENGL)
+    return selection
+
+
+def test_the_selection_selects_gl_plus_when_napari_has_not(monkeypatch):
+    """napari 0.4 to 0.6 leave VisPy on `gl2`; the dock must not settle for it.
+
+    Only napari 0.7 and later select `gl+` themselves. On older napari a dock
+    opened from the Plugins menu found `gl2`, fell back to the billboard
+    renderer, and blamed PyOpenGL -- installed all along. The real switch, after
+    a viewer has drawn, is checked end to end in `test_instanced_prototype`.
+    """
+    from napari_storm.napari_particles import selection
+
+    session = {"gl+": False, "switches": 0}
+
+    def use_gl_plus():
+        session["gl+"] = True
+        session["switches"] += 1
+
+    monkeypatch.setattr(selection, "instancing_available", lambda: session["gl+"])
+    monkeypatch.setattr(selection, "_use_gl_plus", use_gl_plus)
+
+    assert selection.renderer_class_for_session() == (InstancedRenderer, None)
+    assert session["switches"] == 1
+
+    # Already on gl+, as every napari 0.7 session is: nothing to switch.
+    assert selection.renderer_class_for_session() == (InstancedRenderer, None)
+    assert session["switches"] == 1
+
+
 def test_the_billboard_backend_takes_over_when_instancing_is_unavailable(
     make_napari_viewer, monkeypatch
 ):
     """A session without `gl+` must still draw, and must say why it is slower.
 
-    napari selects `gl+` itself for its own instanced Points, so in practice
-    this holds -- but it falls back to `gl2` with a warning when PyOpenGL is
-    missing, and `gl2` has no `glDrawElementsInstanced` at all. Discovering that
-    at the first draw call would mean an exception instead of an image.
+    The selection tries `gl+` itself, so this is a session where that fails --
+    PyOpenGL missing -- and `gl2` has no `glDrawElementsInstanced` at all.
+    Discovering that at the first draw call would mean an exception instead of
+    an image.
     """
-    from napari_storm.napari_particles import selection
-
-    monkeypatch.setattr(selection, "instancing_available", lambda: False)
+    selection = _without_pyopengl(monkeypatch)
     renderer_class, reason = selection.renderer_class_for_session()
 
     assert renderer_class is NapariParticlesRenderer
@@ -243,9 +281,7 @@ def test_the_billboard_backend_takes_over_when_instancing_is_unavailable(
 
 def test_the_fallback_warns_through_napari(make_napari_viewer, monkeypatch):
     """Silently running 12x heavier would be the worst version of this."""
-    from napari_storm.napari_particles import selection
-
-    monkeypatch.setattr(selection, "instancing_available", lambda: False)
+    selection = _without_pyopengl(monkeypatch)
     warnings = []
     monkeypatch.setattr("napari.utils.notifications.show_warning", warnings.append)
 
@@ -253,6 +289,20 @@ def test_the_fallback_warns_through_napari(make_napari_viewer, monkeypatch):
 
     assert len(warnings) == 1
     assert "Instanced rendering is unavailable" in warnings[0]
+
+
+def test_the_fallback_says_what_vispy_said(monkeypatch):
+    """The warning names the real cause, and only when it is the cause.
+
+    It used to say "usually PyOpenGL" whatever happened, which on napari 0.6
+    sent a user with PyOpenGL installed looking for the wrong problem.
+    """
+    selection = _without_pyopengl(monkeypatch)
+    _, reason = selection.renderer_class_for_session()
+
+    assert NO_PYOPENGL in reason
+    assert "pip install PyOpenGL" in reason
+    assert "billboard renderer" in reason
 
 
 def test_a_selected_renderer_still_draws(make_napari_viewer):

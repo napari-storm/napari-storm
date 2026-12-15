@@ -5,6 +5,11 @@ in the [git log](https://github.com/napari-storm/napari-storm/commits/main).
 
 ## Unreleased
 
+* **The fast renderer on napari 0.4 to 0.6.** napari only selects VisPy's
+  `gl+` backend itself from 0.7 on, so on older napari the dock always fell
+  back to the slower billboard renderer, with a warning that blamed PyOpenGL.
+  The dock now selects `gl+` itself, and the warning, when PyOpenGL really is
+  missing, quotes VisPy's reason.
 * **Upgrading napari-storm upgrades smlm-view3d with it.** napari-storm now
   requires the version of its drawing core, smlm-view3d, that it was tested
   with, so `pip install -U napari-storm` no longer keeps an older
